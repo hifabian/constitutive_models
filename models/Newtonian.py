@@ -1,13 +1,13 @@
 from .ConstitutiveModel import *
 
 
+@model
 class Newtonian(ConstitutiveModel):
     name = "Newtonian"
+    inelastic = True
 
-    @staticmethod
-    def equation(A, gradU, Wi):
-        return np.zeros(A.shape)
+    def rhs(self, A, gradU):
+        return np.zeros_like(A)
 
-    @staticmethod
-    def stress_tensor(A, gradU, Wi):
+    def stress_tensor(self, A, gradU):
         return gradU+gradU.T

@@ -1,6 +1,7 @@
 from .ConstitutiveModel import *
 
 
+@model
 class CoupledUCM(ConstitutiveModel):
     """
     See: B.J. Edwards, A.N. Beris, and V.G. Mavrantzas.
@@ -22,26 +23,27 @@ class CoupledUCM(ConstitutiveModel):
         Interaction term.
     """
     name = "2-Mode Coupled UCM"
+    Wi: float = 1.0
+    λ: float
+    β1: float
+    θ: float
 
-    @staticmethod
-    def equation(A, gradU, Wi, λ, β1, θ):
+    def rhs(self, A, gradU):
         I = np.eye(*A.shape[1:])
         res = np.empty(A.shape)
         res[0] =  ConstitutiveModel.contravariant_derivative(gradU, A[0]) \
-                + 1 / Wi * (A[0] - I) + θ / np.sqrt(Wi**2/λ) * np.sqrt((1-β1) / β1) \
+                + 1 / self.Wi * (A[0] - I) + self.θ / np.sqrt(self.Wi**2/self.λ) * np.sqrt((1-self.β1) / self.β1) \
                     * (0.5*(A[0]@A[1]+A[1]@A[0]) - A[0])
         res[1] =  ConstitutiveModel.contravariant_derivative(gradU, A[1]) \
-                + λ / Wi * (A[1] - I) + θ / np.sqrt(Wi**2/λ) * np.sqrt(β1 / (1-β1)) \
+                + self.λ / self.Wi * (A[1] - I) + self.θ / np.sqrt(self.Wi**2/self.λ) * np.sqrt(self.β1 / (1-self.β1)) \
                     * (0.5*(A[0]@A[1]+A[1]@A[0]) - A[1])
         return res
 
-    @staticmethod
-    def stress_tensor(A, gradU, Wi, λ, β1, θ):
+    def stress_tensor(self, A, gradU):
         τ = np.zeros(A.shape[1:])
-        τ += β1       / Wi * (A[0] - np.eye(*τ.shape))
-        τ += (1-β1)*λ / Wi * (A[1] - np.eye(*τ.shape))
+        τ += self.β1            / self.Wi * (A[0] - np.eye(*τ.shape))
+        τ += (1-self.β1)*self.λ / self.Wi * (A[1] - np.eye(*τ.shape))
         return τ
 
-    @staticmethod
-    def zero_state(ndim):
+    def zero_state(self, ndim):
         return np.tile(np.eye(ndim), (2,1,1))

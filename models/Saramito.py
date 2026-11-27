@@ -1,52 +1,47 @@
 from .ConstitutiveModel import *
 
 
+@model
 class Saramito(ConstitutiveModel):
     name = "Saramito"
+    Wi: float = 1.0
+    β: float
+    Bn: float
 
-    # NOTE: Following Saramito's definition: no half factor in norm!
-    #       rheoTool and many others include the half factor.
+    def rhs(self, τ, gradU):
+        n = τ.shape[0]; I = np.eye(*τ.shape)
+        τd = np.linalg.norm(τ-np.trace(τ)/n*I)+1e-15
+        return self.upper_convected(gradU, τ) \
+               + max(0, (τd-self.Bn)/τd)*τ / self.Wi \
+               - (1-self.β)*(gradU+gradU.T)
 
-    # Simple Shear: lim_{Wi -> 0} eta(Wi) = 1+Bi/sqrt{2}
-    # [validated using this relation]
-    # Bi = Bn / Wi
+    def stress_tensor(self, τ, gradU):
+        return τ / self.Wi + self.β * (gradU+gradU.T)
 
-    @staticmethod
-    def equation(τ, gradU, Wi, β, Bn):
-        τd = np.linalg.norm((τ-np.trace(τ)/(τ.shape[0])*np.eye(*τ.shape)))+1e-15
-        return ConstitutiveModel.contravariant_derivative(gradU, τ) \
-               + max(0, (τd-Bn)/τd)*τ / Wi \
-               - (1-β)*(gradU+gradU.T)
+    def zero_state(self, ndim):
+        return np.zeros((ndim,ndim))
 
-    @staticmethod
-    def stress_tensor(τ, gradU, Wi, β, Bn):
-        return τ / Wi + β * (gradU+gradU.T)
-
-    @staticmethod
-    def zero_state(ndim):
-        return 0*np.eye(ndim)
-
-
-    @staticmethod
-    def steady_guess(gradU, β, Bn):
+    def initial_guess(self, gradU):
+        # initial guess; will fail on first solve and just yield this
+        # by about a factor 2**0.5 too large, but otherwise fails
         γ = gradU + gradU.T
-        return 1.01*max(Bn, 1e-3)*γ/np.linalg.norm(γ)
+        return 1.01*max(self.Bn, 1e-15)*γ/np.linalg.norm(γ)
 
 
+@model
 class Bingham(ConstitutiveModel):
     name = "Bingham"
+    inelastic = True
+    Bn: float
+    n: float = 1e5  # Papanastasiou (1987)
 
-    @staticmethod
-    def equation(τ, gradU, Wi, β, Bn):
-        γ0 = np.linalg.norm(gradU+gradU.T)
-        M = 1e3 # smoothing TODO probably not quite accurate
-        f = M*Wi if γ0 == 0 else -np.expm1(-M*Wi*γ0)/γ0
-        return τ - (Bn/Wi*f+1)*γ0
+    def rhs(self, τ, gradU):
+        return np.zeros_like(τ)
 
-    @staticmethod
-    def stress_tensor(τ, gradU, Wi, β, Bn):
-        return τ
+    def stress_tensor(self, τ, gradU):
+        γ = gradU+gradU.T
+        γn = 2*np.sqrt(np.linalg.norm(γ@γ))  # scaling matching Saramito model
+        return (1-self.Bn*np.expm1(-self.n*γn)/γn)*γ
 
-    @staticmethod
-    def zero_state(ndim):
-        return 0*np.eye(ndim)
+    def zero_state(self, ndim):
+        return np.zeros((ndim,ndim))

@@ -1,25 +1,19 @@
-from ..ConstitutiveModel import *
+from .FENE import *
 
 
-class FENE_CD(ConstitutiveModel):
+@model
+class FENE_CD(FENE):
     name = "FENE-CD"
+    Wi: float = 1.0
+    β: float
+    L: float
+    κ: float
 
-    @staticmethod
-    def F(trA, L, ndim=3):
-        return (L**2-ndim)/(L**2-trA)
+    def F(self, trA, ndim=3):
+        return (self.L**2-ndim)/(self.L**2-trA)
 
-    @staticmethod
-    def Z(trA, κ, ndim=3):
-        return 1-κ+κ*np.sqrt(trA/ndim)
+    def G(self, trA, ndim=3):
+        return (self.L**2-ndim)/(self.L**2-trA)
 
-    @staticmethod
-    def equation(A, gradU, Wi, β, L, κ):
-        return ConstitutiveModel.contravariant_derivative(gradU, A) \
-            + FENE_CD.F(np.trace(A), L, A.shape[0]) * ( A - np.eye(*A.shape) ) \
-                / (Wi * FENE_CD.Z(np.trace(A), κ, A.shape[0]))
-
-    @staticmethod
-    def stress_tensor(A, gradU, Wi, β, L, κ):
-        return (1-β) / Wi \
-            * FENE_CD.F(np.trace(A), L, A.shape[0]) * ( A - np.eye(*A.shape) ) \
-            + β * (gradU+gradU.T)
+    def Z(self, trA, ndim=3):
+        return 1-self.κ+self.κ*np.sqrt(trA/ndim)

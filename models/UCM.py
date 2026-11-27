@@ -1,16 +1,16 @@
 from .ConstitutiveModel import *
 
 
+@model
 class UCM(ConstitutiveModel):
     name = "UCM"
+    Wi: float = 1.0
 
-    @staticmethod
-    def equation(A, gradU, Wi):
-        return ConstitutiveModel.contravariant_derivative(gradU, A) + (A - np.eye(*A.shape)) / Wi
+    def rhs(self, A, gradU):
+        return self.upper_convected(gradU, A) + (A - np.eye(*A.shape)) / self.Wi
 
-    @staticmethod
-    def stress_tensor(A, gradU, Wi):
-        return 1 / Wi * (A - np.eye(*A.shape))
+    def stress_tensor(self, A, gradU):
+        return 1 / self.Wi * (A - np.eye(*A.shape))
 
     @staticmethod
     def uni_ext_N1(Wi):

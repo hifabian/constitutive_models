@@ -1,30 +1,33 @@
 from .ConstitutiveModel import *
 
 
+@model
 class Johnson_Segalman(ConstitutiveModel):
     name = "Johnson-Segalman"
+    Wi: float = 1.0
+    β: float
+    ε_0: float
 
-    @staticmethod
-    def equation(A, gradU, Wi, β, ε0):
+    def rhs(self, A, gradU):
         D = 0.5*(gradU+gradU.T)
-        return ConstitutiveModel.contravariant_derivative(gradU, A) \
-            + ε0*(D @ A + A @ D) \
-            + (A - np.eye(*A.shape)) / Wi
+        return self.upper_convected(gradU, A) \
+            + self.ε_0*(D @ A + A @ D) \
+            + (A - np.eye(*A.shape)) / self.Wi
 
-    @staticmethod
-    def stress_tensor(A, gradU, Wi, β, ε0):
-        return (1-β) / ((1-ε0)*Wi) * (A - np.eye(*A.shape)) + β * (gradU+gradU.T)
-
+    def stress_tensor(self, A, gradU):
+        return (1-self.β) / ((1-self.ε_0)*self.Wi) * (A - np.eye(*A.shape)) + self.β * (gradU+gradU.T)
 
 
+@model
 class Rigid_Johnson_Segalman(Johnson_Segalman):
     name = "Rigid Johnson-Segalman"
+    Wi: float = 1.0
+    β: float
+    ε_0: float
 
-    @staticmethod
-    def equation(A, gradU, Wi, β, ε0):
-        return Johnson_Segalman.equation(A, gradU, Wi, β, ε0) + (1-ε0)*A @ (gradU+gradU.T) @ A
+    def rhs(self, A, gradU):
+        return super().rhs(A, gradU) + (1-self.ε_0)*A @ (gradU+gradU.T) @ A
 
-    @staticmethod
-    def stress_tensor(A, gradU, Wi, β, ε0):
+    def stress_tensor(self, A, gradU):
         # NOTE: Unsure about the A @ A term, derived from L tensor
-        return (1-β) / ((1-ε0)*Wi) * (A@A - np.eye(*A.shape)) + β * (gradU+gradU.T)
+        return (1-self.β) / ((1-self.ε_0)*self.Wi) * (A@A - np.eye(*A.shape)) + self.β * (gradU+gradU.T)

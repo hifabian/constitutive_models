@@ -2,40 +2,53 @@ from .ConstitutiveModel import *
 
 
 class Multimode(ConstitutiveModel):
+    """
+    Multimode model helper. The models should have defined a Wi or similar
+    with respect to a nominal relaxation time.
+    """
     name = "Multimode"
-    nmodes = None
 
-    def __init__(self, model, Wiq, w):
+    def __init__(self, models, w):
         """
         Args:
-            model (ConstitutiveModel or array): Underlying constitutive model(s)
-            Wiq (array): Weissenberg for each mode relative to nominal Weissenberg number
+            models (array): Underlying constitutive model(s)
             w (array):   Weighting factors for each mode
         """
-        assert(len(w) == len(Wiq)), "Length of Wiq and w must be the same"
-        assert(np.all(np.array(w) >= 0)), "Weights must be non-negative"
+        assert(len(models) == len(w)), "Length of 'models' and 'w' must be the same"
+        assert(np.all(np.array(w) >= 0)), "Weights 'w' must be non-negative"
 
-        self.nmodes = len(Wiq)
-        self.models = model
-        if not isinstance(self.models, np.ndarray):
-            self.models = np.full(self.nmodes, self.models)
-        self.Wiq = Wiq
+        self.nmodes = len(models)
+        self.models = models
         self.w = w / np.sum(w)
 
-    def equation(self, A, gradU, Wi, con_kwargs):
+    def rhs(self, A, gradU):
         res = np.empty(A.shape)
         for idx in range(self.nmodes):
-            res[idx] = self.models[idx].equation(A[idx], gradU, Wi*self.Wiq[idx], **con_kwargs[idx])
+            res[idx] = self.models[idx].rhs(A[idx], gradU)
         return res
 
-    def stress_tensor(self, A, gradU, Wi, con_kwargs):
+    def stress_tensor(self, A, gradU):
         τ = np.zeros(A.shape[1:])
         for idx in range(self.nmodes):
-            τ += self.w[idx] * self.models[idx].stress_tensor(A[idx], gradU, Wi*self.Wiq[idx], **con_kwargs[idx])
+            τ += self.w[idx] * self.models[idx].stress_tensor(A[idx], gradU)
         return τ
+
+    def constraint(self, A):
+        res = 0.0
+        for idx in range(self.nmodes):
+            res += self.models[idx].constraint(A[idx])
+        return res
 
     def zero_state(self, ndim):
         A = np.zeros([self.nmodes, ndim, ndim])
         for idx in range(self.nmodes):
             A[idx] = self.models[idx].zero_state(ndim)
         return A
+
+    def initial_guess(self, gradU):
+        # initial guess; will fail on first solve and just yield this
+        # by about a factor 2**0.5 too large, but otherwise fails
+        res = np.empty((self.nmodes,)+gradU.shape)
+        for idx in range(self.nmodes):
+            res[idx] = self.models[idx].initial_guess(gradU)
+        return res

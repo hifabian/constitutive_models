@@ -6,7 +6,7 @@ from scipy.integrate import RK45, Radau
 from algorithms import pseudo_arclength
 
 
-def steady(ndim, Wimax, constEq, con_kwargs={}, pal_kwargs={}):
+def steady(ndim, Wimax, constEq, pal_kwargs={}):
     """Steady shear flow for different constitutive models.
 
     Parameters
@@ -36,16 +36,10 @@ def steady(ndim, Wimax, constEq, con_kwargs={}, pal_kwargs={}):
                       [1.0, 0.0, 0.0],
                       [0.0, 0.0, 0.0]])[:ndim,:ndim]
     # Residual + residual for arclength
-    def residual(A, Wi):
-        res = constEq.equation(A, gradU, Wi, **con_kwargs)
-        if hasattr(constEq, "constraint"):
-            res = res + constEq.constraint(A)*A
-        return res
+    residual = lambda A, Wi: constEq.rhs(A, gradU*Wi) + constEq.constraint(A)*A
     adj_residual = lambda T: residual(T[:-1].reshape(constEq.zero_state(ndim).shape), T[-1]).flatten()
     # Run pseudo-arclength continuation
-    T0 = np.hstack([constEq.zero_state(ndim).flatten(), 1e-5])
-    if hasattr(constEq, "steady_guess"):
-        T0 = np.hstack([constEq.steady_guess(gradU, **con_kwargs).flatten(), 1e-5])
+    T0 = np.hstack([constEq.initial_guess(gradU*1e-5).flatten(), 1e-5])
     T = pseudo_arclength(adj_residual, T0, Wimax, **pal_kwargs)
     # Transform output
     nSteps = len(T)
@@ -54,11 +48,11 @@ def steady(ndim, Wimax, constEq, con_kwargs={}, pal_kwargs={}):
     for idx in range(nSteps):
         A = T[idx][:-1].reshape(constEq.zero_state(ndim).shape)
         Wi[idx] = T[idx][-1]
-        τ[idx] = Wi[idx]*constEq.stress_tensor(A, gradU, Wi[idx], **con_kwargs)
+        τ[idx] = constEq.stress_tensor(A, gradU*Wi[idx])
     return Wi, τ
 
 
-def startup(ndim, Wi, constEq, con_kwargs={}, ODESolver=RK45, tmax=1e4, ttol=None):
+def startup(ndim, Wi, constEq, ODESolver=RK45, tmax=1e4, ttol=None):
     """Startup shear flow for different constitutive models.
 
     Parameters
@@ -95,7 +89,7 @@ def startup(ndim, Wi, constEq, con_kwargs={}, ODESolver=RK45, tmax=1e4, ttol=Non
     t0 = 0.0
     A0 = constEq.zero_state(ndim)
     # RHS
-    rhs = lambda A: -constEq.equation(A, gradU, Wi, **con_kwargs)
+    rhs = lambda A: -constEq.rhs(A, gradU*Wi)
     adj_rhs = lambda t, A: rhs(A.reshape(A0.shape)).flatten()
     # Run ODE
     sol = ODESolver(adj_rhs, t0, A0.flatten(), tmax, max_step=1)
@@ -122,11 +116,11 @@ def startup(ndim, Wi, constEq, con_kwargs={}, ODESolver=RK45, tmax=1e4, ttol=Non
     t = np.array(tvals)
     for idx in range(nSteps):
         A = Avals[idx].reshape(A0.shape)
-        τ[idx] = Wi*constEq.stress_tensor(A, gradU, Wi, **con_kwargs)
+        τ[idx] = Wi*constEq.stress_tensor(A, gradU*Wi)
     return t, τ
 
 
-def relaxation(ndim, γ, dt, constEq, con_kwargs={}, ODESolver=RK45, tmax=1e4, ttol=None):
+def relaxation(ndim, γ, dt, constEq, ODESolver=RK45, tmax=1e4, ttol=None):
     """Relaxation (step strain) for different constitutive models.
 
     Parameters
@@ -165,7 +159,7 @@ def relaxation(ndim, γ, dt, constEq, con_kwargs={}, ODESolver=RK45, tmax=1e4, t
     t0 = 0.0
     A0 = constEq.zero_state(ndim)
     # RHS
-    rhs = lambda A, t: -constEq.equation(A, gradU(t), 1, **con_kwargs)
+    rhs = lambda A, t: -constEq.rhs(A, gradU(t)*1)
     adj_rhs = lambda t, A: rhs(A.reshape(A0.shape), t).flatten()
     # Run ODE
     sol = ODESolver(adj_rhs, t0, A0.flatten(), tmax, max_step=1)
@@ -192,11 +186,11 @@ def relaxation(ndim, γ, dt, constEq, con_kwargs={}, ODESolver=RK45, tmax=1e4, t
     t = np.array(tvals)
     for idx in range(nSteps):
         A = Avals[idx].reshape(A0.shape)
-        τ[idx] = 1*constEq.stress_tensor(A, gradU(t[idx]), 1, **con_kwargs)
+        τ[idx] = 1*constEq.stress_tensor(A, gradU(t[idx])*1)
     return t, τ
 
 
-def cessation(ndim, dγ0, constEq, con_kwargs={}, ODESolver=Radau, tmax=1e3, ttol=None):
+def cessation(ndim, dγ0, constEq, ODESolver=Radau, tmax=1e3, ttol=None):
     """Cessation for different constitutive models.
 
     Parameters
@@ -225,31 +219,31 @@ def cessation(ndim, dγ0, constEq, con_kwargs={}, ODESolver=Radau, tmax=1e3, tto
     """
     warnings.formatwarning = utils.warning_format
 
-    def solve_initial(dγ0, constEq, A0, con_kwargs={}):
+    def solve_initial(dγ0, constEq, A0):
         # Initial gradient before cessation
         gradU0 = np.array([[0.0, 0.0, 0.0],
                            [dγ0, 0.0, 0.0],
                            [0.0, 0.0, 0.0]])[:ndim,:ndim]
         # Residual for initial state
-        residual = lambda A, Wi: constEq.equation(A, gradU0, Wi, **con_kwargs)
+        residual = lambda A, Wi: constEq.rhs(A, gradU0*Wi)
         adj_residual = lambda A: residual(A.reshape(constEq.zero_state(ndim).shape), 1).flatten()
         return sopt.root(lambda u: adj_residual(u), x0=A0, method='hybr')
 
-    sol = solve_initial(dγ0, constEq, constEq.zero_state(ndim).flatten(), con_kwargs)
+    sol = solve_initial(dγ0, constEq, constEq.zero_state(ndim).flatten())
     if not sol.success:
         warnings.warn(f"Failed to find initial state for dγ0={dγ0} and {constEq.name}. Trying to decrease dγ0.",
                       RuntimeWarning)
         attempts = 1
         dγr = dγ0 / 16
-        sol = solve_initial(dγr, constEq, constEq.zero_state(ndim).flatten(), con_kwargs)
+        sol = solve_initial(dγr, constEq, constEq.zero_state(ndim).flatten())
         while attempts < 200 and ((not sol.success and dγr > 1e-1) or dγr < dγ0):
             attempts += 1
             if not sol.success and dγr > 1e-1:
                 dγr /= 4
-                sol = solve_initial(dγr, constEq, constEq.zero_state(ndim).flatten(), con_kwargs)
+                sol = solve_initial(dγr, constEq, constEq.zero_state(ndim).flatten())
             else:
                 dγr *= 2
-                sol = solve_initial(dγr, constEq, sol.x, con_kwargs)
+                sol = solve_initial(dγr, constEq, sol.x)
         if not sol.success or dγr < dγ0:
             raise RuntimeError(f"Failed to find initial state for dγ0={dγ0} and {constEq.name}.")
 
@@ -261,7 +255,7 @@ def cessation(ndim, dγ0, constEq, con_kwargs={}, ODESolver=Radau, tmax=1e3, tto
     t0 = 0.0
     A0 = sol.x.reshape(constEq.zero_state(ndim).shape)
     # RHS
-    rhs = lambda A, t: -constEq.equation(A, gradU(t), 1, **con_kwargs)
+    rhs = lambda A, t: -constEq.rhs(A, gradU(t)*1)
     adj_rhs = lambda t, A: rhs(A.reshape(A0.shape), t).flatten()
     # Run ODE
     sol = ODESolver(adj_rhs, t0, A0.flatten(), tmax, max_step=1)
@@ -288,5 +282,5 @@ def cessation(ndim, dγ0, constEq, con_kwargs={}, ODESolver=Radau, tmax=1e3, tto
     t = np.array(tvals)
     for idx in range(nSteps):
         A = Avals[idx].reshape(A0.shape)
-        τ[idx] = 1*constEq.stress_tensor(A, gradU(t[idx]), 1, **con_kwargs)
+        τ[idx] = 1*constEq.stress_tensor(A, gradU(t[idx])*1)
     return t, τ

@@ -1,30 +1,32 @@
 from .ConstitutiveModel import *
 
 
+@model
 class Oldroyd_A(ConstitutiveModel):
     name = "Oldroyd-A"
+    Wi: float = 1.0
+    β: float
 
-    @staticmethod
-    def equation(A, gradU, Wi, β):
-        return ConstitutiveModel.covariant_derivative(gradU, A) + (A - np.eye(*A.shape)) / Wi
+    def rhs(self, A, gradU):
+        return self.lower_convected(gradU, A) + (A - np.eye(*A.shape)) / self.Wi
 
-    @staticmethod
-    def stress_tensor(A, gradU, Wi, β):
-        return (1-β) / Wi * (np.eye(*A.shape) - A) + β * (gradU+gradU.T)
+    def stress_tensor(self, A, gradU):
+        return (1-self.β)/self.Wi * (np.eye(*A.shape) - A) + self.β * (gradU+gradU.T)
 
     @staticmethod
     def uni_ext_N1(Wi, β):
         return 3*(β+(1-β)/((1+2*Wi)*(1-Wi)))
 
 
+@model
 class Rigid_Oldroyd_A(Oldroyd_A):
     name = "Rigid Oldroyd-A"
+    Wi: float = 1.0
+    β: float
 
-    @staticmethod
-    def equation(A, gradU, Wi, β):
-        return Oldroyd_A.equation(A, gradU, Wi, β) - A @ (gradU+gradU.T) @ A
+    def rhs(self, A, gradU):
+        return super().rhs(A, gradU) - A @ (gradU+gradU.T) @ A
 
-    @staticmethod
-    def stress_tensor(A, gradU, Wi, β):
+    def stress_tensor(self, A, gradU):
         # NOTE: Unsure about the A @ A term, derived from L tensor
-        return (1-β) / Wi * (np.eye(*A.shape) - A@A) + β * (gradU+gradU.T)
+        return (1-self.β)/self.Wi * (np.eye(*A.shape) - A@A) + self.β * (gradU+gradU.T)
