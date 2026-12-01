@@ -15,7 +15,7 @@ class FTQ(ConstitutiveModel):
 
     def stress_tensor(self, A, gradU):
         n = A.shape[0]
-        return 3*(A - np.eye(*A.shape)/n) + 0.5*np.trace(A@(gradU))*A
+        return 6*n/self.Pe*(A - np.eye(*A.shape)/n) + 3 * np.trace(A@(gradU))*A
 
     def zero_state(self, ndim):
         return np.eye(ndim)/ndim

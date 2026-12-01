@@ -22,11 +22,13 @@ class FENE(ConstitutiveModel):
     def rhs(self, A, gradU):
         D = 0.5*(gradU+gradU.T)
         return self.upper_convected(gradU, A) \
-            + self.E(np.trace(A), A.shape[0]) *(D @ A + A @ D) \
+            + self.E(np.trace(A), A.shape[0]) * (D @ A + A @ D) \
             + ( self.F(np.trace(A), A.shape[0]) * A - self.G(np.trace(A), A.shape[0]) * np.eye(*A.shape) ) \
                 / (self.Wi * self.Z(np.trace(A), A.shape[0]))
 
     def stress_tensor(self, A, gradU):
-        return (1-self.β)/self.Wi \
+        n = A.shape(0)
+        E0 = self.E(n, n)
+        return (1-self.β)/((1-E0)*self.Wi) \
             * ( self.F(np.trace(A), A.shape[0]) * A - np.eye(*A.shape) ) \
             + self.β * (gradU+gradU.T)
