@@ -171,5 +171,5 @@ def solve_initial(
                 sr *= 2
                 sol = solve(sr, model, sol.x)
         if not sol.success or not np.isclose(sr, 1.0):
-            raise RuntimeError(f"Failed to find initial state for gradU0 and {model.name}. Stopping ...")
+            raise RuntimeError(f"Failed to find intiial state for gradU0 and {model.name}. Stopping ...")
     return sol.x.reshape(shape)

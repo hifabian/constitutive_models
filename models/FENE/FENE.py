@@ -27,7 +27,7 @@ class FENE(ConstitutiveModel):
                 / (self.Wi * self.Z(np.trace(A), A.shape[0]))
 
     def stress_tensor(self, A, gradU):
-        n = A.shape(0)
+        n = A.shape[0]
         E0 = self.E(n, n)
         return (1-self.β)/((1-E0)*self.Wi) \
             * ( self.F(np.trace(A), A.shape[0]) * A - np.eye(*A.shape) ) \

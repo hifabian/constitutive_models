@@ -7,7 +7,7 @@ class Newtonian(ConstitutiveModel):
     inelastic = True
 
     def rhs(self, A, gradU):
-        return np.zeros_like(A)
+        return A-self.zero_state(A.shape[0])
 
     def stress_tensor(self, A, gradU):
         return gradU+gradU.T

@@ -5,7 +5,7 @@ from .ConstitutiveModel import *
 class Leonov(ConstitutiveModel):
     """
     This implementation follows the definition of Beris and Edwards (1990, 1994).
-    It is is thermodynamically consistent and was re-derived
+    It is thermodynamically consistent and was re-derived
 
     The stress tensor may differ by an isotropic contribution.
 

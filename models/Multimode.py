@@ -19,7 +19,7 @@ class Multimode(ConstitutiveModel):
 
         self.nmodes = len(models)
         self.models = models
-        self.w = w / np.sum(w)
+        self.w = w / np.sum(np.array(w))
 
     def rhs(self, A, gradU):
         res = np.empty(A.shape)
@@ -43,8 +43,6 @@ class Multimode(ConstitutiveModel):
         return A
 
     def initial_guess(self, gradU):
-        # initial guess; will fail on first solve and just yield this
-        # by about a factor 2**0.5 too large, but otherwise fails
         res = np.empty((self.nmodes,)+gradU.shape)
         for idx in range(self.nmodes):
             res[idx] = self.models[idx].initial_guess(gradU)
