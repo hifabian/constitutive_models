@@ -40,7 +40,7 @@ class Bingham(ConstitutiveModel):
 
     def stress_tensor(self, τ, gradU):
         γ = gradU+gradU.T
-        γn = 2*np.sqrt(np.linalg.norm(γ@γ))  # scaling matching Saramito model
+        γn = 2*np.sqrt(np.linalg.norm(γ@γ))+1e-15  # scaling matching Saramito model
         return (1-self.Bn*np.expm1(-self.n*γn)/γn)*γ
 
     def zero_state(self, ndim):
