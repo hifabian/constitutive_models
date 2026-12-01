@@ -31,10 +31,10 @@ class CoupledUCM(ConstitutiveModel):
     def rhs(self, A, gradU):
         I = np.eye(*A.shape[1:])
         res = np.empty(A.shape)
-        res[0] =  ConstitutiveModel.contravariant_derivative(gradU, A[0]) \
+        res[0] =  model.upper_convected(gradU, A[0]) \
                 + 1 / self.Wi * (A[0] - I) + self.θ / np.sqrt(self.Wi**2/self.λ) * np.sqrt((1-self.β1) / self.β1) \
                     * (0.5*(A[0]@A[1]+A[1]@A[0]) - A[0])
-        res[1] =  ConstitutiveModel.contravariant_derivative(gradU, A[1]) \
+        res[1] =  model.upper_convected(gradU, A[1]) \
                 + self.λ / self.Wi * (A[1] - I) + self.θ / np.sqrt(self.Wi**2/self.λ) * np.sqrt(self.β1 / (1-self.β1)) \
                     * (0.5*(A[0]@A[1]+A[1]@A[0]) - A[1])
         return res

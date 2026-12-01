@@ -15,7 +15,7 @@ def steady(
     Wi0: float = 1e-5,
     pal_kwargs: dict = {}
 ) -> tuple[NDArray[np.float64], NDArray[np.float64]]:
-    """Steady extensional flow for different constitutive models (b=0 for unaxial, b=1 for planar)."""
+    """Steady extensional flow for different constitutive models (b=0 for uniaxial, b=1 for planar)."""
     if ndim == 3:
         gradU0 = np.array([[-0.5*(1+b), 0.0, 0.0],
                            [ 0.0,-0.5*(1-b), 0.0],

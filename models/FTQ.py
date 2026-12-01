@@ -9,11 +9,13 @@ class FTQ(ConstitutiveModel):
     # TODO only for infinite dumbbells: no Bretherton and only Giesekus stress
 
     def rhs(self, A, gradU):
+        n = A.shape[0]
         return self.upper_convected(gradU, A) \
-            + np.trace(A@(gradU+gradU.T))*A + 6*(A - np.eye(*A.shape)/3) / self.Pe
+            + np.trace(A@(gradU+gradU.T))*A + 2*n*(A - np.eye(*A.shape)/n) / self.Pe
 
     def stress_tensor(self, A, gradU):
-        return 3*(A - np.eye(*A.shape)/3) + 0.5*np.trace(A@(gradU))*A
+        n = A.shape[0]
+        return 3*(A - np.eye(*A.shape)/n) + 0.5*np.trace(A@(gradU))*A
 
     def zero_state(self, ndim):
-        return np.eye(ndim)/3
+        return np.eye(ndim)/ndim

@@ -151,7 +151,7 @@ def solve_initial(
 
     def solve(s0, model, A0):
         gradUs = gradU0*s0
-        residual = lambda A: model.rhs(A, gradUs) + model.constraint(A)
+        residual = lambda A: model.rhs(A, gradUs) + model.constraint(A)*A
         adj_residual = lambda A: residual(A.reshape(shape)).ravel()
         return root(lambda u: adj_residual(u), x0=A0, method='hybr')
 
@@ -171,5 +171,5 @@ def solve_initial(
                 sr *= 2
                 sol = solve(sr, model, sol.x)
         if not sol.success or not np.isclose(sr, 1.0):
-            raise RuntimeError(f"Failed to find intiial state for gradU0 and {model.name}. Stopping ...")
+            raise RuntimeError(f"Failed to find initial state for gradU0 and {model.name}. Stopping ...")
     return sol.x.reshape(shape)

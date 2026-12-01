@@ -25,7 +25,7 @@ class Giesekus_A(ConstitutiveModel):
 
     def rhs(self, A, gradU):
         I = np.eye(*A.shape)
-        return self.lower_convected(gradU, A) + ((1-self.α)*I + self.α*A) @ (A-I) / self.Wi
+        return self.lower_convected(gradU, A) + ((1+self.α)*I - self.α*A) @ (A-I) / self.Wi
 
     def stress_tensor(self, A, gradU):
         return (1-self.β)/self.Wi * (np.eye(*A.shape) - A) + self.β * (gradU+gradU.T)

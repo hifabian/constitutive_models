@@ -24,8 +24,6 @@ def shear(
     ----------
     ndim : int
         Number of dimensions.
-    Wi : float
-        Wi-value, corresponding to relaxation time here.
     model : ConstitutiveModel
         Constitutive model.
     dγdt : lambda(t)

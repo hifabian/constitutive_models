@@ -36,7 +36,7 @@ class Multimode(ConstitutiveModel):
     def constraint(self, A):
         res = 0.0
         for idx in range(self.nmodes):
-            res += self.models[idx].constraint(A[idx])
+            res += self.models[idx].constraint(A[idx])**2
         return res
 
     def zero_state(self, ndim):
