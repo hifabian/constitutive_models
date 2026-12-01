@@ -1,12 +1,20 @@
-import warnings
 import numpy as np
-import scipy.optimize as sopt
-import utils
-from scipy.integrate import odeint, RK45, Radau
-from algorithms import pseudo_arclength
+
+from scipy.integrate import OdeSolver
+from collections.abc import Callable
+from numpy.typing import NDArray
+
+import flows.flow as flow
+from models.ConstitutiveModel import ConstitutiveModel
 
 
-def shear(ndim, Wi, constEq, dγdt, t, con_kwargs={}):
+def shear(
+    ndim: int,
+    model: ConstitutiveModel,
+    dγdt: Callable[[float], float],
+    t: NDArray,
+    method: str | OdeSolver = 'LSODA'
+) -> tuple[NDArray[np.float64], NDArray[np.float64]]:
     """Oscillatory shear for different constitutive models.
 
     Can be used for small amplitude oscillatory shear (SAOS), large amplitude
@@ -18,38 +26,22 @@ def shear(ndim, Wi, constEq, dγdt, t, con_kwargs={}):
         Number of dimensions.
     Wi : float
         Wi-value, corresponding to relaxation time here.
-    constEq : ConstitutiveModel
-        Static class for constitutive model.
+    model : ConstitutiveModel
+        Constitutive model.
     dγdt : lambda(t)
         Shear rate function driving the flow.
-    t : numpy.array
-        Time sequence of solution.
-    con_kwargs : dict
-        Parameters for constitutive model.
+    t : ndarray
+        Times to store solution
 
     Returns
     -------
-    τ : narray
-        Array of (polymeric and viscous) stress tensors.
+    t : ndarray
+        Time points.
+    τ : ndarray
+        Extra (polymeric and viscous) stress tensors.
     """
-    warnings.formatwarning = utils.warning_format
-
-    # Gradient for different shear flows (non-dimensional)
-    gradU = np.array([[0.0, 0.0, 0.0],
-                      [1.0, 0.0, 0.0],
-                      [0.0, 0.0, 0.0]])[:ndim,:ndim]
-    # Initial values
-    A0 = constEq.zero_state(ndim)
-    # RHS
-    rhs = lambda t, A: -constEq.equation(A, gradU*dγdt(t), Wi, **con_kwargs)
-    adj_rhs = lambda A, t: rhs(t, A.reshape(A0.shape)).flatten()
-    # Run ODE
-    Avals = odeint(adj_rhs, A0.flatten(), t)
-
-    # Transform output
-    nSteps = len(t)
-    τ = np.empty((nSteps, ndim, ndim))
-    for idx in range(nSteps):
-        A = Avals[idx].reshape(A0.shape)
-        τ[idx] = constEq.stress_tensor(A, gradU*dγdt(t[idx]), Wi, **con_kwargs)
-    return τ
+    gradU = lambda t: np.array([[0.0, 0.0, 0.0],
+                                [1.0, 0.0, 0.0],
+                                [0.0, 0.0, 0.0]])[:ndim,:ndim]*dγdt(t)
+    A0 = model.zero_state(ndim)
+    return flow.transient(gradU, model, A0, (t[0], t[-1]), t_eval=t, method=method)
