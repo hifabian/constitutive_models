@@ -34,10 +34,7 @@ class Multimode(ConstitutiveModel):
         return τ
 
     def constraint(self, A):
-        res = 0.0
-        for idx in range(self.nmodes):
-            res += self.models[idx].constraint(A[idx])**2
-        return res
+        return np.array([model.constraint(A[idx]) for idx, model in enumerate(self.models)])[:, None, None]
 
     def zero_state(self, ndim):
         A = np.zeros([self.nmodes, ndim, ndim])
